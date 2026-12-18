@@ -6,10 +6,17 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 LOG_CHANNEL = int(os.environ.get("LOG_CHANNEL", "0"))  # e.g. -1001234567890
 STREAM_MODE = os.environ.get("STREAM_MODE", "True").lower() == "true"
 PORT = int(os.environ.get("PORT", "8080"))
-# Must end with a slash, e.g. https://yourapp.vercel.app/
-URL = os.environ.get("URL", "http://localhost:8080/")
-if not URL.endswith("/"):
-    URL += "/"
+# Public address of this app, e.g. https://yourbot.example.com/  (https:// is added if missing)
+_raw_url = os.environ.get("URL", "").strip()
+if _raw_url.strip("/") == "":
+    URL = "http://localhost:8080/"
+    print("[config] WARNING: the URL variable is empty or missing. Links will be broken until you set it "
+          "to your public address, e.g. https://yourbot.example.com/")
+else:
+    if not _raw_url.startswith(("http://", "https://")):
+        _raw_url = "https://" + _raw_url.lstrip("/")
+    URL = _raw_url if _raw_url.endswith("/") else _raw_url + "/"
+print(f"[config] URL = {URL}")
 # Optional: comma-separated Telegram user IDs allowed to use the bot. Empty = everyone.
 ALLOWED_USERS = [int(x) for x in os.environ.get("ALLOWED_USERS", "").split(",") if x.strip()]
 # Branding shown on the player page
