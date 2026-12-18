@@ -7,7 +7,13 @@ LOG_CHANNEL = int(os.environ.get("LOG_CHANNEL", "0"))  # e.g. -1001234567890
 STREAM_MODE = os.environ.get("STREAM_MODE", "True").lower() == "true"
 PORT = int(os.environ.get("PORT", "8080"))
 # Public address of this app, e.g. https://yourbot.example.com/  (https:// is added if missing)
-_raw_url = os.environ.get("URL", "").strip()
+# Accepts URL, or common alternative names some hosts use, in this order
+_raw_url = ""
+for _name in ("URL", "BASE_URL", "APP_URL", "WEBSITE_URL", "RENDER_EXTERNAL_URL",
+              "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
+    _raw_url = os.environ.get(_name, "").strip()
+    if _raw_url.strip("/"):
+        break
 if _raw_url.strip("/") == "":
     URL = "http://localhost:8080/"
     print("[config] WARNING: the URL variable is empty or missing. Links will be broken until you set it "
