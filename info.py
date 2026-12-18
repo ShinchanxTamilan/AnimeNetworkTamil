@@ -13,9 +13,9 @@ if not URL.endswith("/"):
 # Optional: comma-separated Telegram user IDs allowed to use the bot. Empty = everyone.
 ALLOWED_USERS = [int(x) for x in os.environ.get("ALLOWED_USERS", "").split(",") if x.strip()]
 # Branding shown on the player page
-CHANNEL_NAME = os.environ.get("CHANNEL_NAME", "CodeRips")
+CHANNEL_NAME = os.environ.get("CHANNEL_NAME", "AnimeNetworkTamil")
 START_PIC = os.environ.get("START_PIC", "https://i.ibb.co/8gjQJFv4/da6bee925908.jpg")  # set empty to disable
-CHANNEL_LINK = os.environ.get("CHANNEL_LINK", "")  # e.g. https://t.me/yourchannel (optional)
+CHANNEL_LINK = os.environ.get("CHANNEL_LINK", "https://t.me/AnimeNetworkTamil")  # e.g. https://t.me/yourchannel (optional)
 
 # ---- Admin / database / force-sub ----
 # Telegram user IDs of bot admins, comma-separated
@@ -35,3 +35,14 @@ FREE_LIMIT_GB = float(os.environ.get("FREE_LIMIT_GB", "2"))
 FREE_LIMIT = int(FREE_LIMIT_GB * 1024 ** 3)
 # Where users go to buy Premium, e.g. https://t.me/youradmin (shown as a button)
 PREMIUM_CONTACT = os.environ.get("PREMIUM_CONTACT", "")
+
+# ---- Auto caption + link shortener for channel posts ----
+# Channels where the bot (as admin) auto-adds a download link to file captions. Do NOT include LOG_CHANNEL.
+AUTO_CHANNELS = [int(x) for x in os.environ.get("AUTO_CHANNELS", "").split(",") if x.strip()]
+# Shortener site (e.g. gplinks.in) and your API key from its dashboard. Leave empty to use the plain link.
+SHORTENER_URL = os.environ.get("SHORTENER_URL", "").strip()
+SHORTENER_API = os.environ.get("SHORTENER_API", "").strip()
+# Which link gets shortened: "watch" (player page with stream + download) or "download" (direct file)
+SHORT_TARGET = os.environ.get("SHORT_TARGET", "watch").strip().lower()
+# Label shown before the link at the end of the caption
+CAPTION_TEXT = os.environ.get("CAPTION_TEXT", "Fast Download")
