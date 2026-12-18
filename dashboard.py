@@ -72,6 +72,13 @@ async def dashboard(request):
         )
     else:
         status = "No broadcast has been sent since the last restart."
+    if progress.get("error"):
+        status += f' ERROR: {progress["error"]}'
+    elif progress.get("finished") and progress["total"] == 0:
+        status += " (No users in the database yet.)"
+    elif progress.get("last_error"):
+        status += f' Last failure: {progress["last_error"]}'
+
 
     notice = request.query.get("msg", "")
     notice_html = f'<div class="notice">{html.escape(notice)}</div>' if notice else ""

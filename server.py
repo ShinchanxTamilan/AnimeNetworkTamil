@@ -32,6 +32,11 @@ async def index(request):
     return web.Response(text=page, content_type="text/html")
 
 
+@routes.get("/health")
+async def health(request):
+    return web.Response(text="ok")
+
+
 @routes.get(r"/watch/{id:\d+}/{name}")
 async def watch(request):
     msg_id = int(request.match_info["id"])
