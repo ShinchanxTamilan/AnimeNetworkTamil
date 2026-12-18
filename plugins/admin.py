@@ -6,6 +6,7 @@ from broadcast import broadcast, progress
 from db import db
 from info import ADMIN_PASSWORD, ADMINS, FORCE_SUB, URL
 from util.premium import fmt_date, grant
+from util.shortener import shorten
 
 admin_only = filters.private & filters.user(ADMINS)
 _tasks = set()
@@ -22,7 +23,8 @@ async def admin_help(client, message):
         "/unban <code>user_id</code> - unban a user\n"
         "/addpremium <code>user_id [days]</code> - grant premium (default 30 days)\n"
         "/removepremium <code>user_id</code> - revoke premium\n"
-        "/premiumusers - list active premium users\n\n"
+        "/premiumusers - list active premium users\n"
+        "/shorten <code>[url]</code> - test the link shortener\n\n"
         f"Web dashboard: {dash}"
     )
 
@@ -50,11 +52,21 @@ async def bcast(client, message):
 
     async def job():
         res = await broadcast(client, db, source=source)
-        await status.edit_text(
+        text = (
             "<b>Broadcast finished</b>\n\n"
             f"Total: {res['total']}\nDelivered: {res['success']}\n"
             f"Blocked/removed: {res['blocked']}\nFailed: {res['failed']}"
         )
+        if res["error"]:
+            text += f"\n\n<b>Error:</b> <code>{res['error']}</code>"
+        elif res["total"] == 0:
+            text += "\n\nNo users in the database yet. Users are added when they message the bot."
+        elif res["last_error"]:
+            text += f"\n\nLast failure: <code>{res['last_error']}</code>"
+        try:
+            await status.edit_text(text)
+        except Exception:
+            pass
 
     task = asyncio.create_task(job())
     _tasks.add(task)
@@ -111,3 +123,11 @@ async def premium_users(client, message):
         return await message.reply_text("No active premium users.")
     lines = [f"<code>{r['id']}</code> - until {fmt_date(r['expires'])}" for r in rows]
     await message.reply_text("<b>Active premium users</b>\n\n" + "\n".join(lines))
+
+
+@Client.on_message(filters.command("shorten") & admin_only)
+async def shorten_test(client, message):
+    target = message.command[1] if len(message.command) > 1 else URL
+    result = await shorten(target)
+    note = "" if result != target else "\n\nNot shortened: set SHORTENER_URL and SHORTENER_API, or check the Render logs."
+    await message.reply_text(f"<code>{result}</code>{note}")
