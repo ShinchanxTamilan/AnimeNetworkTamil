@@ -15,9 +15,8 @@ for _name in ("URL", "BASE_URL", "APP_URL", "WEBSITE_URL", "RENDER_EXTERNAL_URL"
     if _raw_url.strip("/"):
         break
 if _raw_url.strip("/") == "":
-    URL = "http://localhost:8080/"
-    print("[config] WARNING: the URL variable is empty or missing. Links will be broken until you set it "
-          "to your public address, e.g. https://yourbot.example.com/")
+    URL = "https://animenetworktamil.onvoroa.com/"
+    print(f"[config] URL variable not set; using configured public address: {URL}")
 else:
     if not _raw_url.startswith(("http://", "https://")):
         _raw_url = "https://" + _raw_url.lstrip("/")

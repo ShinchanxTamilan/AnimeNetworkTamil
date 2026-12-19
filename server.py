@@ -21,8 +21,14 @@ async def fetch_message(request, msg_id: int):
         raise web.HTTPNotFound(text="File not found")
     if not msg or msg.empty or not get_media_file_size(msg):
         raise web.HTTPNotFound(text="File not found")
-    if get_hash(msg) != request.query.get("hash", ""):
-        raise web.HTTPForbidden(text="Invalid hash")
+    expected_hash = get_hash(msg)
+    supplied_hash = request.query.get("hash", "")
+    if expected_hash != supplied_hash:
+        print(
+            f"[stream] hash mismatch: LOG_CHANNEL={LOG_CHANNEL}, msg_id={msg_id}, "
+            f"supplied={supplied_hash!r}, expected={expected_hash!r}"
+        )
+        raise web.HTTPForbidden(text="Invalid hash. Check LOG_CHANNEL and regenerate the link.")
     return msg
 
 

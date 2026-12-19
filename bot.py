@@ -1,7 +1,7 @@
 import asyncio
 
 from aiohttp import web
-from pyrogram import Client, idle
+from pyrogram import Client
 
 from info import API_HASH, API_ID, BOT_TOKEN, LOG_CHANNEL, PORT
 from dashboard import dash_routes
@@ -31,8 +31,11 @@ async def main():
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
     print(f"Bot and web server running on port {PORT}")
 
-    await idle()
-    await client.stop()
+    try:
+        # Avoid Pyrogram idle() signal-handler incompatibility on some hosted runtimes.
+        await asyncio.Event().wait()
+    finally:
+        await client.stop()
 
 
 if __name__ == "__main__":
