@@ -1,47 +1,43 @@
-import json
 
+import json
 import aiohttp
 
-from info import SHORTENER_API, SHORTENER_URL
+from info import SHORTENER_API
 
-
-def _extract(text):
-    """Pull the short link out of a shortener API reply (JSON or plain text)."""
-    text = (text or "").strip()
-    try:
-        data = json.loads(text)
-    except Exception:
-        data = None
-    if isinstance(data, dict):
-        for key in ("shortenedUrl", "shortened_url", "short_url", "shortUrl", "result_url"):
-            value = data.get(key)
-            if isinstance(value, str) and value.startswith("http"):
-                return value
-    if text.startswith("http"):
-        return text
-    return None
-
+API_ENDPOINT = "https://vplinks.in/api/v1/shorten/"
 
 async def shorten(url):
-    """Return a shortened link, or the original URL if the shortener is not set up or fails."""
-    if not (SHORTENER_URL and SHORTENER_API):
+    if not SHORTENER_API:
+        print("[VPLINK] Missing API token")
         return url
-    # A public shortener cannot shorten a localhost-only address.
-    from urllib.parse import urlparse
-    parsed = urlparse(url)
-    if parsed.hostname in ("localhost", "127.0.0.1", "0.0.0.0"):
-        print("[shortener] skipped: configure URL with your public HTTPS domain first")
-        return url
-    host = SHORTENER_URL.replace("https://", "").replace("http://", "").strip("/")
+
     try:
-        timeout = aiohttp.ClientTimeout(total=10)
+        timeout = aiohttp.ClientTimeout(total=20)
+
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(f"https://{host}/api", params={"api": SHORTENER_API, "url": url}) as resp:
-                text = await resp.text()
-        short = _extract(text)
-        if short:
-            return short
-        print(f"[shortener] unexpected reply: {text[:200]}")
+            async with session.get(
+                API_ENDPOINT,
+                params={
+                    "api": SHORTENER_API,
+                    "url": url,
+                    "format": "json"
+                }
+            ) as response:
+
+                result = await response.text()
+                print("[VPLINK] Status:", response.status)
+                print("[VPLINK] Response:", result[:500])
+
+                data = json.loads(result)
+
+                if data.get("status") == "success":
+                    short_url = data.get("shortenedUrl")
+                    if short_url and short_url.startswith("https://"):
+                        return short_url
+
+                print("[VPLINK] API Error:", data)
+
     except Exception as e:
-        print(f"[shortener] failed: {e}")
+        print("[VPLINK] Failed:", str(e))
+
     return url
