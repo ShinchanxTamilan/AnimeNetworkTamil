@@ -129,5 +129,5 @@ async def premium_users(client, message):
 async def shorten_test(client, message):
     target = message.command[1] if len(message.command) > 1 else URL
     result = await shorten(target)
-    note = "" if result != target else "\n\nNot shortened: set SHORTENER_URL and SHORTENER_API, or check the Render logs."
+    note = "" if result != target else "\n\nNot shortened: check SHORTENER_URL, SHORTENER_API, and the Render logs."
     await message.reply_text(f"<code>{result}</code>{note}")
