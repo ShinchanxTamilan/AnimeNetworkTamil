@@ -51,7 +51,7 @@ PREMIUM_CONTACT = os.environ.get("PREMIUM_CONTACT", "")
 # ---- Auto caption + link shortener for channel posts ----
 # Channels where the bot (as admin) auto-adds a download link to file captions. Do NOT include LOG_CHANNEL.
 AUTO_CHANNELS = [int(x) for x in os.environ.get("AUTO_CHANNELS", "").split(",") if x.strip()]
-# Shortener site (e.g. gplinks.in) and your API key from its dashboard. Leave empty to use the plain link.
+# VPlink host (use https://vplink.in) and API token from its dashboard.
 SHORTENER_URL = os.environ.get("SHORTENER_URL", "").strip()
 SHORTENER_API = os.environ.get("SHORTENER_API", "").strip()
 # Which link gets shortened: "watch" (player page with stream + download) or "download" (direct file)
