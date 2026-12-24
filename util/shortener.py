@@ -4,7 +4,7 @@ import aiohttp
 
 from info import SHORTENER_API
 
-API_ENDPOINT = "https://vplinks.in/api/v1/shorten/"
+API_ENDPOINT = "https://vplink.in/api/v1/shorten/"
 
 async def shorten(url):
     if not SHORTENER_API:
