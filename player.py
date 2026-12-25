@@ -152,11 +152,14 @@ footer{border-top:1px solid var(--border);padding:22px 0;text-align:center;color
 </html>"""
 
 
-def build_page(*, name, size, mime, stream_url, brand, channel_link="", tg_link=""):
-    tag = "audio" if mime.startswith("audio") else "video"
+def build_page(*, name, size, mime, stream_url, brand, channel_link="", tg_link="", force_video=False, source_mime=None):
+    # Telegram documents may carry a generic or incorrect MIME type. MKV pages
+    # pass force_video=True and point to the server-generated browser MP4.
+    tag = "video" if force_video else ("audio" if mime.startswith("audio") else "video")
+    player_mime = source_mime or mime
     player = (
         f'<{tag} controls autoplay playsinline preload="metadata">'
-        f'<source src="{html.escape(stream_url, quote=True)}" type="{html.escape(mime, quote=True)}">'
+        f'<source src="{html.escape(stream_url, quote=True)}" type="{html.escape(player_mime, quote=True)}">'
         f"Your browser does not support this player.</{tag}>"
     )
     join = ""
