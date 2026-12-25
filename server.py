@@ -1,4 +1,7 @@
+import asyncio
+import os
 import re
+from pathlib import Path
 from urllib.parse import quote_plus
 
 from aiohttp import web
@@ -11,6 +14,61 @@ from util.human_readable import humanbytes
 
 routes = web.RouteTableDef()
 CHUNK = 1024 * 1024  # Pyrogram streams in 1 MiB chunks
+TRANSCODE_DIR = Path(os.environ.get("TRANSCODE_DIR", "/tmp/filebot-transcoded"))
+TRANSCODE_DIR.mkdir(parents=True, exist_ok=True)
+_transcode_locks = {}
+
+
+def is_mkv_document(msg) -> bool:
+    """Identify MKV uploads even when Telegram labels them octet-stream/audio."""
+    document = getattr(msg, "document", None)
+    filename = (getattr(document, "file_name", "") or get_name(msg)).lower()
+    mime = (getattr(document, "mime_type", "") or get_mime(msg)).lower()
+    return bool(document) and (filename.endswith(".mkv") or "matroska" in mime)
+
+
+async def get_browser_mp4(request, msg_id: int, msg):
+    """Download an MKV from Telegram and transcode it to browser-friendly MP4."""
+    key = f"{msg_id}-{get_hash(msg)}"
+    output = TRANSCODE_DIR / f"{key}.mp4"
+    if output.is_file() and output.stat().st_size > 0:
+        return output
+
+    lock = _transcode_locks.setdefault(key, asyncio.Lock())
+    async with lock:
+        if output.is_file() and output.stat().st_size > 0:
+            return output
+
+        source = TRANSCODE_DIR / f"{key}.mkv"
+        partial = TRANSCODE_DIR / f"{key}.partial.mp4"
+        source.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
+        client = request.app["client"]
+        try:
+            downloaded = await client.download_media(msg, file_name=str(source))
+            if not downloaded or not source.is_file() or source.stat().st_size == 0:
+                raise RuntimeError("Telegram did not return the MKV file")
+
+            process = await asyncio.create_subprocess_exec(
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(source), "-map", "0:v:0", "-map", "0:a?",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                "-movflags", "+faststart", "-sn", str(partial),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            _, stderr = await process.communicate()
+            if process.returncode != 0 or not partial.is_file() or partial.stat().st_size == 0:
+                detail = stderr.decode("utf-8", "replace")[-1200:]
+                raise RuntimeError(f"FFmpeg conversion failed: {detail}")
+            partial.replace(output)
+            return output
+        except FileNotFoundError as exc:
+            raise RuntimeError("FFmpeg is not installed on the server") from exc
+        finally:
+            source.unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)
 
 
 async def fetch_message(request, msg_id: int):
@@ -48,8 +106,13 @@ async def watch(request):
     msg_id = int(request.match_info["id"])
     msg = await fetch_message(request, msg_id)
     name = get_name(msg)
-    # Absolute URL (built from the configured public URL) so external players can open it
-    stream_url = f"{URL}{msg_id}/{quote_plus(name)}?hash={get_hash(msg)}"
+    # MKV is not a dependable HTML5/browser container. Serve a transcoded
+    # H.264/AAC MP4 for the in-browser player; keep the original download route.
+    mkv = is_mkv_document(msg)
+    if mkv:
+        stream_url = f"{URL}play/{msg_id}/{quote_plus(name)}?hash={get_hash(msg)}"
+    else:
+        stream_url = f"{URL}{msg_id}/{quote_plus(name)}?hash={get_hash(msg)}"
     username = request.app.get("bot_username", "")
     tg_link = f"https://t.me/{username}?start=file_{msg_id}_{get_hash(msg)}" if username else ""
     page = build_page(
@@ -60,8 +123,34 @@ async def watch(request):
         brand=CHANNEL_NAME,
         channel_link=CHANNEL_LINK,
         tg_link=tg_link,
+        force_video=mkv,
+        source_mime="video/mp4" if mkv else None,
     )
     return web.Response(text=page, content_type="text/html")
+
+
+@routes.get(r"/play/{id:\d+}/{name}")
+async def play_mkv(request):
+    msg_id = int(request.match_info["id"])
+    msg = await fetch_message(request, msg_id)
+    if not is_mkv_document(msg):
+        raise web.HTTPNotFound(text="MKV document not found")
+    try:
+        mp4_path = await get_browser_mp4(request, msg_id, msg)
+    except RuntimeError as exc:
+        print(f"[transcode] {exc}")
+        raise web.HTTPServiceUnavailable(
+            text="This MKV could not be prepared for browser playback. Please try downloading it or opening it in VLC."
+        )
+    disposition = "attachment" if request.query.get("dl") else "inline"
+    return web.FileResponse(
+        mp4_path,
+        headers={
+            "Content-Type": "video/mp4",
+            "Content-Disposition": f'{disposition}; filename="{quote_plus(Path(get_name(msg)).stem + ".mp4")}"',
+            "Accept-Ranges": "bytes",
+        },
+    )
 
 
 @routes.get(r"/{id:\d+}/{name}")
